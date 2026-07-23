@@ -128,13 +128,21 @@ function applyMove(state, move) {
   };
 }
 
+function redisUrl() {
+  return process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+}
+
+function redisToken() {
+  return process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+}
+
 function redisConfigured() {
-  return !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+  return !!(redisUrl() && redisToken());
 }
 
 async function redisCommand(args) {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = redisUrl();
+  const token = redisToken();
   if (!url || !token) {
     const err = new Error('Upstash Redis is not configured');
     err.code = 'NO_REDIS';
@@ -202,6 +210,14 @@ function normalizeState(raw, size) {
   return createGame(g.boxCols, g.boxRows);
 }
 
+function sanitizeName(raw) {
+  const name = String(raw || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 32);
+  return name || '';
+}
+
 function publicRoom(room) {
   return {
     roomId: room.roomId,
@@ -209,7 +225,9 @@ function publicRoom(room) {
     state: room.state,
     seats: room.seats,
     version: room.version,
-    status: room.state.status
+    status: room.state.status,
+    inviteeName: room.inviteeName || '',
+    hostName: room.hostName || ''
   };
 }
 
@@ -240,7 +258,7 @@ module.exports = async function handler(req, res) {
 
   if (!redisConfigured()) {
     return res.status(503).json({
-      error: 'Online invite needs UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN on the Vercel project'
+      error: 'Online invite needs KV_REST_API_URL and KV_REST_API_TOKEN (Upstash) on the Vercel project'
     });
   }
 
@@ -264,7 +282,11 @@ module.exports = async function handler(req, res) {
 
     if (action === 'create') {
       const size = GRID_SIZES[body.size] ? body.size : 'standard';
-      const state = normalizeState(body.state, size);
+      const inviteeName = sanitizeName(body.inviteeName);
+      const hostName = sanitizeName(body.hostName);
+      if (!inviteeName) {
+        return res.status(400).json({ error: 'inviteeName required' });
+      }
       // Always start fresh for create
       const fresh = createGame(
         (GRID_SIZES[size] || GRID_SIZES.standard).boxCols,
@@ -279,13 +301,13 @@ module.exports = async function handler(req, res) {
       const room = {
         roomId,
         size,
-        state: body.state && body.state.edges && body.state.edges.length ? state : fresh,
+        state: fresh,
         seats: { 1: true, 2: false },
         version: 0,
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        inviteeName,
+        hostName
       };
-      // Prefer clean board on create
-      room.state = fresh;
       await redisSet(ROOM_PREFIX + roomId, room, TTL_SECONDS);
       return res.status(200).json({
         ...publicRoom(room),
@@ -351,7 +373,7 @@ module.exports = async function handler(req, res) {
     console.error('dots-room', err);
     if (err && err.code === 'NO_REDIS') {
       return res.status(503).json({
-        error: 'Online invite needs UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN on the Vercel project'
+        error: 'Online invite needs KV_REST_API_URL and KV_REST_API_TOKEN (Upstash) on the Vercel project'
       });
     }
     return res.status(500).json({ error: 'Server error' });

@@ -799,7 +799,9 @@
     connected: false,
     waiting: false,
     pollTimer: null,
-    lastError: null
+    lastError: null,
+    inviteeName: '',
+    hostName: ''
   };
 
   var svg = document.getElementById('svg');
@@ -948,8 +950,9 @@
     statusText.style.setProperty('--turn', playerColors(game.currentPlayer).line);
     statusText.style.color = game.status === 'finished' ? s.primary : playerColors(game.currentPlayer).line;
     if (online.roomId) {
+      var forWho = online.inviteeName ? (' for ' + online.inviteeName) : '';
       inviteStatus.textContent = online.waiting
-        ? 'Waiting for guest'
+        ? 'Waiting' + forWho + '…'
         : (online.connected ? 'Connected · room ' + online.roomId : 'Room ' + online.roomId);
       inviteUrl.value = location.origin + '/vektor/dots/?room=' + encodeURIComponent(online.roomId);
     }
@@ -1162,9 +1165,24 @@
     stopPoll();
     online = {
       roomId: null, seat: null, version: 0, connected: false,
-      waiting: false, pollTimer: null, lastError: null
+      waiting: false, pollTimer: null, lastError: null,
+      inviteeName: '', hostName: ''
     };
     if (mode === 'online') mode = '1p';
+  }
+
+  function askInviteeName() {
+    var prior = '';
+    try { prior = localStorage.getItem('vektor-dots-invitee') || ''; } catch (e) {}
+    var name = window.prompt('Who are you inviting? (their name)', prior);
+    if (name == null) return null;
+    name = String(name).trim().replace(/\s+/g, ' ').slice(0, 32);
+    if (!name) {
+      alert('Enter a name to personalize the invite.');
+      return null;
+    }
+    try { localStorage.setItem('vektor-dots-invitee', name); } catch (e) {}
+    return name;
   }
 
   async function pollRoom() {
@@ -1205,11 +1223,19 @@
   }
 
   async function createInvite() {
+    var inviteeName = askInviteeName();
+    if (!inviteeName) {
+      if (mode === 'online' && !online.roomId) mode = '1p';
+      syncSegButtons();
+      return;
+    }
+
     mode = 'online';
     game = createGameFromSize(sizeId);
     history = [];
     cpuThinking = false;
     online.lastError = null;
+    online.inviteeName = inviteeName;
     inviteBar.classList.add('show');
     inviteStatus.textContent = 'Creating room…';
     render();
@@ -1217,7 +1243,11 @@
       var res = await fetch(ROOM_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'create', size: sizeId, state: game })
+        body: JSON.stringify({
+          action: 'create',
+          size: sizeId,
+          inviteeName: inviteeName
+        })
       });
       var data = await res.json();
       if (!res.ok) {
@@ -1231,6 +1261,8 @@
       online.version = data.version || 0;
       online.connected = true;
       online.waiting = true;
+      online.inviteeName = data.inviteeName || inviteeName;
+      online.hostName = data.hostName || '';
       game = data.state || game;
       history = [];
       rememberSeat(online.roomId, 1);
@@ -1239,14 +1271,14 @@
       inviteUrl.value = url;
       try {
         await navigator.clipboard.writeText(url);
-        inviteStatus.textContent = 'Invite copied · waiting for guest';
+        inviteStatus.textContent = 'Invite for ' + online.inviteeName + ' copied · waiting…';
       } catch (e) {
-        inviteStatus.textContent = 'Room ready · copy the link';
+        inviteStatus.textContent = 'Room ready for ' + online.inviteeName + ' · copy the link';
       }
       historyReplaceRoom(online.roomId);
       render();
     } catch (err) {
-      online.lastError = 'Network error creating room (needs Upstash on deploy)';
+      online.lastError = 'Network error creating room';
       inviteStatus.textContent = online.lastError;
       render();
     }
@@ -1275,6 +1307,8 @@
     game = data.state;
     online.connected = true;
     online.waiting = !(data.seats && data.seats[2]);
+    online.inviteeName = data.inviteeName || online.inviteeName || '';
+    online.hostName = data.hostName || online.hostName || '';
     sizeId = data.size || sizeId;
     history = [];
     rememberSeat(roomId, seat);
@@ -1287,7 +1321,7 @@
     online.roomId = roomId;
     online.lastError = null;
     inviteBar.classList.add('show');
-    inviteStatus.textContent = 'Joining…';
+    inviteStatus.textContent = 'Opening invite…';
     render();
     try {
       // Resume seat from this browser if we already claimed one
@@ -1301,6 +1335,33 @@
         }
       }
 
+      var infoRes = await fetch(ROOM_API + '?roomId=' + encodeURIComponent(roomId));
+      var info = await infoRes.json();
+      if (!infoRes.ok) {
+        online.lastError = info.error || 'Room not found';
+        inviteStatus.textContent = online.lastError;
+        render();
+        return;
+      }
+
+      var who = (info.inviteeName || 'friend').trim();
+      var play = window.confirm('Do you want to play a game, ' + who + '?');
+      if (!play) {
+        inviteStatus.textContent = 'Invite declined';
+        online.lastError = null;
+        mode = '1p';
+        online.roomId = null;
+        try {
+          var u = new URL(location.href);
+          u.searchParams.delete('room');
+          history.replaceState(null, '', u.pathname + (u.search || ''));
+        } catch (e) {}
+        game = createGameFromSize(sizeId);
+        render();
+        return;
+      }
+
+      inviteStatus.textContent = 'Joining…';
       var res = await fetch(ROOM_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1315,6 +1376,7 @@
           online.seat = null;
           online.version = data.version;
           game = data.state;
+          online.inviteeName = data.inviteeName || who;
           online.connected = false;
           online.waiting = false;
           startPoll();

@@ -10,6 +10,6 @@ Progressively enhanced Rally-style arcade games in plain HTML, CSS, and JavaScri
 
 Deploy on Vercel with framework **Other**, no build command, output directory **root**.
 
-Invite multiplayer needs `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (see root README).
+Invite multiplayer uses Upstash via `KV_REST_API_URL` / `KV_REST_API_TOKEN` (see root README).
 
 Palette and structure follow the project brief; audio is synthesized with the Web Audio API (no audio files).

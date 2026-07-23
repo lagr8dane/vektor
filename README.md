@@ -10,6 +10,6 @@ Progressively enhanced Rally-style arcade games in plain HTML, CSS, and JavaScri
 
 Deploy on Vercel with framework **Other**, no build command, output directory **root**.
 
-Invite multiplayer for Dots needs Upstash Redis env vars on the Vercel project: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Local vs-CPU / hotseat works without them.
+Invite multiplayer for Dots uses Upstash Redis via Vercel Marketplace (`KV_REST_API_URL`, `KV_REST_API_TOKEN`). Local vs-CPU / hotseat works without them.
 
 Palette and structure follow the project brief; audio is synthesized with the Web Audio API (no audio files).
