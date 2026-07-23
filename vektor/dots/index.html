@@ -201,18 +201,52 @@
       font: inherit;
       font-size: 11px;
     }
-    .board-wrap {
+    .presence {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--muted, #6b5c3e);
+    }
+    .presence.show { display: flex; flex-wrap: wrap; }
+    .presence .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--vmuted, #3a3025);
+      flex: 0 0 auto;
+    }
+    .presence .dot.on { background: var(--primary, #c8a96e); box-shadow: 0 0 0 3px rgba(200,169,110,0.15); }
+    .presence .dot.wait { background: #c8a96e; opacity: 0.45; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.9; }
+    }
+    .play-area {
       flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: stretch;
+      justify-content: center;
+    }
+    .board-wrap {
+      flex: 1 1 280px;
+      min-width: 0;
       min-height: 0;
       display: flex;
       align-items: stretch;
       justify-content: center;
+      max-width: min(720px, 100%);
     }
     .board {
       width: 100%;
-      max-width: min(720px, 100%);
       aspect-ratio: 1;
-      max-height: min(72dvh, 720px);
+      max-height: min(64dvh, 720px);
       border: 1px solid var(--border, #2a2318);
       background: rgba(0, 0, 0, 0.25);
       touch-action: none;
@@ -223,6 +257,82 @@
       height: 100%;
       display: block;
       touch-action: none;
+    }
+    .chat-panel {
+      display: none;
+      flex-direction: column;
+      flex: 0 1 280px;
+      width: min(280px, 100%);
+      max-height: min(64dvh, 720px);
+      border: 1px solid var(--border, #2a2318);
+      background: rgba(0, 0, 0, 0.2);
+      font-family: system-ui, sans-serif;
+    }
+    .chat-panel.show { display: flex; }
+    .chat-head {
+      padding: 8px 10px;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted, #6b5c3e);
+      border-bottom: 1px solid var(--border, #2a2318);
+    }
+    .chat-log {
+      flex: 1 1 auto;
+      min-height: 120px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chat-msg {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--primary, #c8a96e);
+      word-break: break-word;
+    }
+    .chat-msg .who {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--muted, #6b5c3e);
+      margin-right: 6px;
+    }
+    .chat-msg.system {
+      color: var(--muted, #6b5c3e);
+      font-style: italic;
+    }
+    .chat-form {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      border-top: 1px solid var(--border, #2a2318);
+    }
+    .chat-form input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 1px solid var(--border, #2a2318);
+      color: var(--primary, #c8a96e);
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 12px;
+    }
+    .chat-form input:disabled,
+    .chat-form button:disabled {
+      opacity: 0.4;
+    }
+    .chat-form button {
+      border: 1px solid var(--primary, #c8a96e);
+      background: transparent;
+      color: var(--primary, #c8a96e);
+      padding: 0 12px;
+      min-height: 36px;
+      font: inherit;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
     }
     .hint {
       margin-top: 10px;
@@ -237,6 +347,12 @@
       .title { font-size: 16px; letter-spacing: 0.2em; text-indent: 0.2em; }
       .actions { margin-left: 0; width: 100%; }
       .actions .btn { flex: 1; }
+      .chat-panel {
+        flex: 1 1 100%;
+        width: 100%;
+        max-height: 180px;
+      }
+      .board { max-height: min(48dvh, 720px); }
     }
   </style>
 </head>
@@ -284,14 +400,29 @@
     <button type="button" class="btn" id="copyInviteBtn">Copy</button>
   </div>
 
+  <div class="presence" id="presence" aria-live="polite">
+    <span class="dot" id="presenceDot"></span>
+    <span id="presenceText">Offline</span>
+  </div>
+
   <div class="status-row">
     <span class="turn" id="statusText">Your turn — draw or tap an edge</span>
   </div>
 
-  <div class="board-wrap">
-    <div class="board" id="board">
-      <svg id="svg" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="play-area">
+    <div class="board-wrap">
+      <div class="board" id="board">
+        <svg id="svg" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
     </div>
+    <aside class="chat-panel" id="chatPanel" aria-label="Match chat">
+      <div class="chat-head">Match chat · ends with game</div>
+      <div class="chat-log" id="chatLog"></div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" maxlength="200" placeholder="Say something…" autocomplete="off">
+        <button type="submit" id="chatSend">Send</button>
+      </form>
+    </aside>
   </div>
   <p class="hint">Press T to cycle schemes · Pencil or tap edges</p>
 
@@ -775,6 +906,11 @@
     setTimeout(function () { beep(659, 0.12, 'triangle', 0.05); }, 90);
     setTimeout(function () { beep(784, 0.18, 'triangle', 0.05); }, 180);
   }
+  function sfxJoin() {
+    beep(360, 0.07, 'triangle', 0.045);
+    setTimeout(function () { beep(540, 0.1, 'triangle', 0.04); }, 70);
+  }
+  function sfxTurn() { beep(480, 0.08, 'sine', 0.035); }
 
   // ── App state ───────────────────────────────────────────────────
   var schemeIndex = 0;
@@ -801,7 +937,10 @@
     pollTimer: null,
     lastError: null,
     inviteeName: '',
-    hostName: ''
+    hostName: '',
+    chat: [],
+    wasWaiting: false,
+    lastTurn: null
   };
 
   var svg = document.getElementById('svg');
@@ -818,6 +957,14 @@
   var inviteStatus = document.getElementById('inviteStatus');
   var copyInviteBtn = document.getElementById('copyInviteBtn');
   var diffSeg = document.getElementById('diffSeg');
+  var presenceEl = document.getElementById('presence');
+  var presenceDot = document.getElementById('presenceDot');
+  var presenceText = document.getElementById('presenceText');
+  var chatPanel = document.getElementById('chatPanel');
+  var chatLog = document.getElementById('chatLog');
+  var chatForm = document.getElementById('chatForm');
+  var chatInput = document.getElementById('chatInput');
+  var chatSend = document.getElementById('chatSend');
 
   var drawing = false;
   var pointerId = null;
@@ -903,24 +1050,32 @@
     return true;
   }
 
+  function opponentLabel() {
+    if (online.seat === 1) return online.inviteeName || 'Guest';
+    return online.hostName || 'Host';
+  }
+
+  function selfLabel() {
+    if (online.seat === 1) return online.hostName || 'You';
+    return online.inviteeName || 'You';
+  }
+
   function statusMessage() {
     var w = winner(game);
-    var p1Label = mode === 'online' ? (online.seat === 1 ? 'You' : 'Host') : 'You';
-    var p2Label = mode === '1p' ? 'CPU' : (mode === 'online' ? (online.seat === 2 ? 'You' : 'Guest') : 'P2');
     if (game.status === 'finished') {
       if (w === 0) return 'Draw!';
       if (mode === 'online') {
         if (w === online.seat) return 'You win!';
-        return 'Opponent wins!';
+        return opponentLabel() + ' wins!';
       }
       if (w === 1) return 'You win!';
       return mode === '1p' ? 'Computer wins!' : 'Player 2 wins!';
     }
     if (mode === 'online') {
-      if (online.waiting) return 'Waiting for opponent to join…';
+      if (online.waiting) return 'Waiting for ' + (online.inviteeName || 'opponent') + ' to join…';
       if (!online.connected) return online.lastError || 'Connecting…';
       if (game.currentPlayer === online.seat) return 'Your turn — draw or tap an edge';
-      return "Opponent's turn";
+      return opponentLabel() + "'s turn — waiting…";
     }
     if (cpuThinking) return 'Computer is thinking…';
     if (mode === '1p') {
@@ -931,13 +1086,80 @@
     return (game.currentPlayer === 1 ? 'P1' : 'P2') + ' — draw or tap an edge';
   }
 
+  function chatOpen() {
+    return (
+      mode === 'online' &&
+      !!online.roomId &&
+      !online.waiting &&
+      online.connected &&
+      game.status === 'playing'
+    );
+  }
+
+  function renderChat() {
+    var open = mode === 'online' && !!online.roomId && !online.waiting;
+    chatPanel.classList.toggle('show', open);
+    if (!open) return;
+    var canSend = chatOpen() && online.seat != null;
+    chatInput.disabled = !canSend;
+    chatSend.disabled = !canSend;
+    chatInput.placeholder = canSend ? 'Say something…' : 'Chat closed';
+    var msgs = online.chat || [];
+    var html = msgs.map(function (m) {
+      if (m.system) {
+        return '<div class="chat-msg system">' + escapeHtml(m.text) + '</div>';
+      }
+      var mine = m.seat === online.seat;
+      return (
+        '<div class="chat-msg">' +
+        '<span class="who">' + escapeHtml(mine ? 'You' : (m.name || 'Player')) + '</span>' +
+        escapeHtml(m.text) +
+        '</div>'
+      );
+    }).join('');
+    var atBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 40;
+    chatLog.innerHTML = html || '<div class="chat-msg system">Say hi — chat ends when the game does.</div>';
+    if (atBottom) chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderPresence() {
+    var show = mode === 'online' && !!online.roomId;
+    presenceEl.classList.toggle('show', show);
+    if (!show) return;
+    presenceDot.className = 'dot';
+    if (!online.connected) {
+      presenceDot.classList.add('wait');
+      presenceText.textContent = online.lastError || 'Reconnecting…';
+      return;
+    }
+    if (online.waiting) {
+      presenceDot.classList.add('wait');
+      presenceText.textContent = 'Waiting for ' + (online.inviteeName || 'opponent') + ' to open the link…';
+      return;
+    }
+    presenceDot.classList.add('on');
+    presenceText.textContent =
+      (online.inviteeName || 'Guest') + ' joined · you are ' + selfLabel() +
+      (game.status === 'playing'
+        ? (game.currentPlayer === online.seat ? ' · YOUR TURN' : ' · ' + opponentLabel() + "'s turn")
+        : '');
+  }
+
   function renderScores() {
     var s = scheme();
-    var p1Label = mode === '1p' || (mode === 'online' && online.seat === 1) || mode === '2p' ? 'P1' : 'P1';
+    var p1Label = 'P1';
     var p2Label = mode === '1p' ? 'CPU' : 'P2';
     if (mode === 'online') {
-      p1Label = online.seat === 1 ? 'You' : 'Host';
-      p2Label = online.seat === 2 ? 'You' : 'Guest';
+      p1Label = online.seat === 1 ? 'You' : (online.hostName || 'Host');
+      p2Label = online.seat === 2 ? 'You' : (online.inviteeName || 'Guest');
     }
     function chip(p, label, score) {
       var c = playerColors(p);
@@ -953,9 +1175,13 @@
       var forWho = online.inviteeName ? (' for ' + online.inviteeName) : '';
       inviteStatus.textContent = online.waiting
         ? 'Waiting' + forWho + '…'
-        : (online.connected ? 'Connected · room ' + online.roomId : 'Room ' + online.roomId);
+        : (online.connected
+          ? ((online.inviteeName || 'Guest') + ' is here · room ' + online.roomId)
+          : 'Room ' + online.roomId);
       inviteUrl.value = location.origin + '/vektor/dots/?room=' + encodeURIComponent(online.roomId);
     }
+    renderPresence();
+    renderChat();
   }
 
   function renderBoard() {
@@ -1071,18 +1297,16 @@
       var data = await res.json();
       if (!res.ok) {
         online.lastError = data.error || 'Move failed';
-        render();
+        // Refresh if we raced another update
+        if (res.status === 409) pollRoom();
+        else render();
         return;
       }
-      game = data.state;
-      online.version = data.version;
-      online.connected = true;
-      online.waiting = !data.seats || !data.seats[2];
+      applyRemoteRoom(data, { force: true });
       ghost = null;
       liveStroke = [];
       if (data.claimed && data.claimed.length) sfxClaim(data.claimed.length);
       else sfxEdge();
-      if (game.status === 'finished') sfxWin();
       render();
     } catch (err) {
       online.lastError = 'Network error — retry when connected';
@@ -1159,6 +1383,7 @@
       clearInterval(online.pollTimer);
       online.pollTimer = null;
     }
+    document.removeEventListener('visibilitychange', onVisibilityPoll);
   }
 
   function leaveOnline() {
@@ -1166,29 +1391,78 @@
     online = {
       roomId: null, seat: null, version: 0, connected: false,
       waiting: false, pollTimer: null, lastError: null,
-      inviteeName: '', hostName: ''
+      inviteeName: '', hostName: '', chat: [], wasWaiting: false, lastTurn: null
     };
     if (mode === 'online') mode = '1p';
   }
 
-  function askInviteeName() {
+  function askName(kind) {
+    var key = kind === 'host' ? 'vektor-dots-host' : 'vektor-dots-invitee';
+    var promptText = kind === 'host' ? 'Your name?' : 'Who are you inviting? (their name)';
     var prior = '';
-    try { prior = localStorage.getItem('vektor-dots-invitee') || ''; } catch (e) {}
-    var name = window.prompt('Who are you inviting? (their name)', prior);
+    try { prior = localStorage.getItem(key) || ''; } catch (e) {}
+    var name = window.prompt(promptText, prior);
     if (name == null) return null;
     name = String(name).trim().replace(/\s+/g, ' ').slice(0, 32);
     if (!name) {
-      alert('Enter a name to personalize the invite.');
+      alert('A name is required.');
       return null;
     }
-    try { localStorage.setItem('vektor-dots-invitee', name); } catch (e) {}
+    try { localStorage.setItem(key, name); } catch (e) {}
     return name;
+  }
+
+  function applyRemoteRoom(data, opts) {
+    opts = opts || {};
+    var remoteVersion = Number(data.version) || 0;
+    // Never apply an older snapshot (avoids in-flight poll wiping a just-posted move)
+    if (remoteVersion < online.version && !opts.force) {
+      online.connected = true;
+      online.lastError = null;
+      if (data.seats) online.waiting = !(data.seats[2] || data.seats['2']);
+      return false;
+    }
+
+    var prevWaiting = online.waiting || online.wasWaiting;
+    var prevTurn = online.lastTurn != null ? online.lastTurn : game.currentPlayer;
+    var prevFinished = game.status === 'finished';
+    var prevEdges = game.edges ? game.edges.length : 0;
+
+    if (data.state && (remoteVersion > online.version || opts.force)) {
+      game = data.state;
+      online.version = remoteVersion;
+    } else if (data.state && remoteVersion === online.version) {
+      // Same version — still refresh seats/chat/names
+      game = data.state;
+    }
+
+    online.connected = true;
+    online.waiting = !(data.seats && (data.seats[2] || data.seats['2']));
+    online.inviteeName = data.inviteeName || online.inviteeName || '';
+    online.hostName = data.hostName || online.hostName || '';
+    online.chat = Array.isArray(data.chat) ? data.chat : [];
+    online.lastError = null;
+    online.lastTurn = game.currentPlayer;
+    online.wasWaiting = online.waiting;
+
+    if (prevWaiting && !online.waiting) sfxJoin();
+    if (!prevFinished && game.status === 'finished') sfxWin();
+    else if (
+      !online.waiting &&
+      game.status === 'playing' &&
+      game.currentPlayer === online.seat &&
+      prevTurn !== online.seat &&
+      (game.edges.length > prevEdges || remoteVersion > 0)
+    ) {
+      sfxTurn();
+    }
+    return true;
   }
 
   async function pollRoom() {
     if (!online.roomId) return;
     try {
-      var res = await fetch(ROOM_API + '?roomId=' + encodeURIComponent(online.roomId));
+      var res = await fetch(ROOM_API + '?roomId=' + encodeURIComponent(online.roomId) + '&_=' + Date.now());
       var data = await res.json();
       if (!res.ok) {
         online.lastError = data.error || 'Room not found';
@@ -1196,15 +1470,7 @@
         render();
         return;
       }
-      if (data.version !== online.version || JSON.stringify(data.state.edges) !== JSON.stringify(game.edges)) {
-        var prevFinished = game.status === 'finished';
-        game = data.state;
-        online.version = data.version;
-        if (!prevFinished && game.status === 'finished') sfxWin();
-      }
-      online.connected = true;
-      online.waiting = !(data.seats && data.seats[2]);
-      online.lastError = null;
+      applyRemoteRoom(data);
       render();
     } catch (err) {
       online.lastError = 'Reconnecting…';
@@ -1218,12 +1484,23 @@
     online.pollTimer = setInterval(function () {
       if (document.hidden) return;
       pollRoom();
-    }, 800);
+    }, 600);
     pollRoom();
+    document.addEventListener('visibilitychange', onVisibilityPoll);
+  }
+
+  function onVisibilityPoll() {
+    if (!document.hidden && online.roomId) pollRoom();
   }
 
   async function createInvite() {
-    var inviteeName = askInviteeName();
+    var hostName = askName('host');
+    if (!hostName) {
+      if (mode === 'online' && !online.roomId) mode = '1p';
+      syncSegButtons();
+      return;
+    }
+    var inviteeName = askName('invitee');
     if (!inviteeName) {
       if (mode === 'online' && !online.roomId) mode = '1p';
       syncSegButtons();
@@ -1236,6 +1513,10 @@
     cpuThinking = false;
     online.lastError = null;
     online.inviteeName = inviteeName;
+    online.hostName = hostName;
+    online.chat = [];
+    online.wasWaiting = true;
+    online.lastTurn = 1;
     inviteBar.classList.add('show');
     inviteStatus.textContent = 'Creating room…';
     render();
@@ -1246,7 +1527,8 @@
         body: JSON.stringify({
           action: 'create',
           size: sizeId,
-          inviteeName: inviteeName
+          inviteeName: inviteeName,
+          hostName: hostName
         })
       });
       var data = await res.json();
@@ -1261,8 +1543,10 @@
       online.version = data.version || 0;
       online.connected = true;
       online.waiting = true;
+      online.wasWaiting = true;
       online.inviteeName = data.inviteeName || inviteeName;
-      online.hostName = data.hostName || '';
+      online.hostName = data.hostName || hostName;
+      online.chat = Array.isArray(data.chat) ? data.chat : [];
       game = data.state || game;
       history = [];
       rememberSeat(online.roomId, 1);
@@ -1303,17 +1587,43 @@
   async function attachToRoom(roomId, seat, data) {
     online.roomId = roomId;
     online.seat = seat;
-    online.version = data.version || 0;
-    game = data.state;
-    online.connected = true;
-    online.waiting = !(data.seats && data.seats[2]);
-    online.inviteeName = data.inviteeName || online.inviteeName || '';
-    online.hostName = data.hostName || online.hostName || '';
+    online.version = 0;
+    online.wasWaiting = !(data.seats && (data.seats[2] || data.seats['2']));
+    applyRemoteRoom(data, { force: true });
     sizeId = data.size || sizeId;
     history = [];
     rememberSeat(roomId, seat);
     startPoll();
     render();
+  }
+
+  async function sendChat(text) {
+    if (!chatOpen() || online.seat == null) return;
+    var clean = String(text || '').trim().slice(0, 200);
+    if (!clean) return;
+    try {
+      var res = await fetch(ROOM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'chat',
+          roomId: online.roomId,
+          seat: online.seat,
+          text: clean
+        })
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        online.lastError = data.error || 'Chat failed';
+        render();
+        return;
+      }
+      applyRemoteRoom(data, { force: true });
+      render();
+    } catch (err) {
+      online.lastError = 'Chat network error';
+      render();
+    }
   }
 
   async function joinRoom(roomId) {
@@ -1511,6 +1821,13 @@
   });
   inviteBtn.addEventListener('click', copyInvite);
   copyInviteBtn.addEventListener('click', copyInvite);
+
+  chatForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = chatInput.value;
+    chatInput.value = '';
+    sendChat(text);
+  });
 
   schemeBtn.addEventListener('click', function () {
     schemeIndex = (schemeIndex + 1) % SCHEMES.length;

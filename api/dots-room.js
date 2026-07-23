@@ -218,7 +218,15 @@ function sanitizeName(raw) {
   return name || '';
 }
 
+function sanitizeChat(raw) {
+  return String(raw || '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 200);
+}
+
 function publicRoom(room) {
+  const finished = room.state && room.state.status === 'finished';
   return {
     roomId: room.roomId,
     size: room.size,
@@ -227,8 +235,23 @@ function publicRoom(room) {
     version: room.version,
     status: room.state.status,
     inviteeName: room.inviteeName || '',
-    hostName: room.hostName || ''
+    hostName: room.hostName || '',
+    // Ephemeral match chat — omitted once the game ends
+    chat: finished ? [] : Array.isArray(room.chat) ? room.chat.slice(-40) : []
   };
+}
+
+function pushSystem(room, text) {
+  if (!Array.isArray(room.chat)) room.chat = [];
+  room.chat.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    seat: 0,
+    name: 'Game',
+    text: String(text).slice(0, 200),
+    ts: Date.now(),
+    system: true
+  });
+  if (room.chat.length > 40) room.chat = room.chat.slice(-40);
 }
 
 function parseBody(req) {
@@ -306,8 +329,10 @@ module.exports = async function handler(req, res) {
         version: 0,
         createdAt: Date.now(),
         inviteeName,
-        hostName
+        hostName: hostName || 'Host',
+        chat: []
       };
+      pushSystem(room, `Waiting for ${inviteeName} to join…`);
       await redisSet(ROOM_PREFIX + roomId, room, TTL_SECONDS);
       return res.status(200).json({
         ...publicRoom(room),
@@ -323,6 +348,10 @@ module.exports = async function handler(req, res) {
 
       if (!room.seats[2]) {
         room.seats[2] = true;
+        room.version = (room.version || 0) + 1;
+        if (!Array.isArray(room.chat)) room.chat = [];
+        const guest = room.inviteeName || 'Guest';
+        pushSystem(room, `${guest} joined. Game on!`);
         await redisSet(ROOM_PREFIX + roomId, room, TTL_SECONDS);
         return res.status(200).json({ ...publicRoom(room), seat: 2 });
       }
@@ -332,6 +361,43 @@ module.exports = async function handler(req, res) {
         error: 'Room is full',
         ...publicRoom(room)
       });
+    }
+
+    if (action === 'chat') {
+      const roomId = String(body.roomId || '').trim().toUpperCase();
+      const seat = body.seat === 2 ? 2 : body.seat === 1 ? 1 : null;
+      const text = sanitizeChat(body.text);
+      if (!roomId || !seat || !text) {
+        return res.status(400).json({ error: 'roomId, seat, and text required' });
+      }
+      const room = await redisGet(ROOM_PREFIX + roomId);
+      if (!room) return res.status(404).json({ error: 'Room not found or expired' });
+      if (!room.seats[seat]) {
+        return res.status(403).json({ error: 'Seat not joined' });
+      }
+      if (!room.seats[1] || !room.seats[2]) {
+        return res.status(409).json({ error: 'Wait for both players', ...publicRoom(room) });
+      }
+      if (room.state.status === 'finished') {
+        return res.status(409).json({ error: 'Game over — chat closed', ...publicRoom(room) });
+      }
+      if (!Array.isArray(room.chat)) room.chat = [];
+      const name =
+        seat === 1
+          ? room.hostName || 'Host'
+          : room.inviteeName || 'Guest';
+      room.chat.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        seat,
+        name,
+        text,
+        ts: Date.now(),
+        system: false
+      });
+      if (room.chat.length > 40) room.chat = room.chat.slice(-40);
+      room.version = (room.version || 0) + 1;
+      await redisSet(ROOM_PREFIX + roomId, room, TTL_SECONDS);
+      return res.status(200).json(publicRoom(room));
     }
 
     if (action === 'move') {
@@ -360,6 +426,16 @@ module.exports = async function handler(req, res) {
       }
       room.state = result.state;
       room.version = (room.version || 0) + 1;
+      if (result.state.status === 'finished') {
+        const s1 = result.state.scores[1];
+        const s2 = result.state.scores[2];
+        let endMsg = 'Draw!';
+        if (s1 > s2) endMsg = `${room.hostName || 'Host'} wins ${s1}–${s2}`;
+        else if (s2 > s1) endMsg = `${room.inviteeName || 'Guest'} wins ${s2}–${s1}`;
+        pushSystem(room, endMsg + ' · chat closed');
+        // Drop user chat after finish; keep final system line only
+        room.chat = room.chat.filter((m) => m.system).slice(-3);
+      }
       await redisSet(ROOM_PREFIX + roomId, room, TTL_SECONDS);
       return res.status(200).json({
         ...publicRoom(room),
