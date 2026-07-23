@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Dots — Vektor · V6</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      min-height: 100dvh;
+      background: var(--bg, #0f0d08);
+      color: var(--primary, #c8a96e);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin-bottom: 8px;
+    }
+    .atorgames-brand {
+      cursor: pointer;
+      opacity: 0.7;
+      line-height: 1.15;
+      transition: opacity 200ms ease;
+      text-decoration: none;
+      color: inherit;
+    }
+    .atorgames-brand:hover { opacity: 1; }
+    .atorgames-name {
+      display: block;
+      font-size: 13px;
+      color: var(--primary, #c8a96e);
+    }
+    .atorgames-com {
+      display: block;
+      font-size: 9px;
+      color: var(--muted, #6b5c3e);
+      margin-top: 2px;
+    }
+    .hub-back {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: var(--vmuted, #3a3025);
+      font-family: system-ui, sans-serif;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .hub-back:hover { color: var(--primary, #c8a96e); }
+    }
+    .title {
+      font-size: 22px;
+      letter-spacing: 0.28em;
+      text-indent: 0.28em;
+      color: var(--primary, #c8a96e);
+    }
+    .top-right {
+      margin-left: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .scores {
+      display: flex;
+      gap: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border: 1px solid transparent;
+    }
+    .chip.active { box-shadow: 0 0 0 2px currentColor; }
+    .chip .n { color: var(--primary, #c8a96e); font-variant-numeric: tabular-nums; }
+    .pill {
+      border: 1px solid var(--border, #2a2318);
+      background: transparent;
+      color: var(--primary, #c8a96e);
+      padding: 0 12px;
+      min-height: 36px;
+      font: inherit;
+      font-family: system-ui, sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .pill:active { opacity: 0.85; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-family: system-ui, sans-serif;
+    }
+    .seg {
+      display: flex;
+      border: 1px solid var(--border, #2a2318);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted, #6b5c3e);
+      padding: 0 12px;
+      min-height: 40px;
+      font: inherit;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .seg button.on {
+      background: rgba(200, 169, 110, 0.12);
+      color: var(--primary, #c8a96e);
+    }
+    .actions {
+      margin-left: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .btn {
+      border: 1px solid var(--primary, #c8a96e);
+      background: transparent;
+      color: var(--primary, #c8a96e);
+      padding: 0 12px;
+      min-height: 40px;
+      font: inherit;
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .btn.solid {
+      background: var(--primary, #c8a96e);
+      color: var(--bg, #0f0d08);
+    }
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--muted, #6b5c3e);
+      min-height: 28px;
+    }
+    .status-row .turn { color: var(--turn, var(--primary)); font-weight: 600; }
+    .invite-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border, #2a2318);
+      background: rgba(200, 169, 110, 0.06);
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--muted, #6b5c3e);
+    }
+    .invite-bar.show { display: flex; }
+    .invite-bar input {
+      flex: 1 1 180px;
+      min-width: 0;
+      background: transparent;
+      border: 1px solid var(--border, #2a2318);
+      color: var(--primary, #c8a96e);
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 11px;
+    }
+    .board-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+    .board {
+      width: 100%;
+      max-width: min(720px, 100%);
+      aspect-ratio: 1;
+      max-height: min(72dvh, 720px);
+      border: 1px solid var(--border, #2a2318);
+      background: rgba(0, 0, 0, 0.25);
+      touch-action: none;
+      overflow: hidden;
+    }
+    .board svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .hint {
+      margin-top: 10px;
+      text-align: center;
+      font-family: system-ui, sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--vmuted, #3a3025);
+      text-transform: uppercase;
+    }
+    @media (max-width: 560px) {
+      .title { font-size: 16px; letter-spacing: 0.2em; text-indent: 0.2em; }
+      .actions { margin-left: 0; width: 100%; }
+      .actions .btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="atorgames-brand" href="/" aria-label="AtorGames home">
+      <span class="atorgames-name">AtorGames</span>
+      <span class="atorgames-com">.com</span>
+    </a>
+    <a class="hub-back" href="/vektor/">← vektor</a>
+    <h1 class="title">DOTS</h1>
+    <div class="top-right">
+      <div class="scores" id="scores"></div>
+      <button type="button" class="pill" id="schemeBtn" aria-label="Cycle color scheme">AMBER</button>
+      <button type="button" class="pill" id="soundBtn" aria-pressed="true">Sound</button>
+    </div>
+  </header>
+
+  <div class="controls" id="controls">
+    <div class="seg" role="group" aria-label="Play mode" id="modeSeg">
+      <button type="button" data-mode="1p" class="on">vs CPU</button>
+      <button type="button" data-mode="2p">2 players</button>
+      <button type="button" data-mode="online">Invite</button>
+    </div>
+    <div class="seg" role="group" aria-label="Difficulty" id="diffSeg">
+      <button type="button" data-diff="easy">Easy</button>
+      <button type="button" data-diff="medium" class="on">Medium</button>
+      <button type="button" data-diff="hard">Hard</button>
+    </div>
+    <div class="seg" role="group" aria-label="Grid size" id="sizeSeg">
+      <button type="button" data-size="small">Small</button>
+      <button type="button" data-size="standard" class="on">Standard</button>
+      <button type="button" data-size="large">Large</button>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="undoBtn" disabled>Undo</button>
+      <button type="button" class="btn" id="newBtn">New</button>
+      <button type="button" class="btn solid" id="inviteBtn">Copy invite</button>
+    </div>
+  </div>
+
+  <div class="invite-bar" id="inviteBar">
+    <span id="inviteStatus">Online</span>
+    <input id="inviteUrl" readonly aria-label="Invite URL">
+    <button type="button" class="btn" id="copyInviteBtn">Copy</button>
+  </div>
+
+  <div class="status-row">
+    <span class="turn" id="statusText">Your turn — draw or tap an edge</span>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <svg id="svg" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+  <p class="hint">Press T to cycle schemes · Pencil or tap edges</p>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── Schemes (P1/P2 recolor with skin) ───────────────────────────
+  var SCHEMES = [
+    {
+      name: 'AMBER', bg: '#0f0d08', primary: '#c8a96e', muted: '#6b5c3e', vmuted: '#3a3025', border: '#2a2318',
+      p1: { line: '#c8a96e', fill: 'rgba(200,169,110,0.35)' },
+      p2: { line: '#6b9e9e', fill: 'rgba(107,158,158,0.35)' }
+    },
+    {
+      name: 'PHOSPHOR', bg: '#060f06', primary: '#39d353', muted: '#1a6b28', vmuted: '#0a2010', border: '#061208',
+      p1: { line: '#39d353', fill: 'rgba(57,211,83,0.32)' },
+      p2: { line: '#d4a84b', fill: 'rgba(212,168,75,0.32)' }
+    },
+    {
+      name: 'COBALT', bg: '#06080f', primary: '#4d9fff', muted: '#1a4080', vmuted: '#0a1530', border: '#080c18',
+      p1: { line: '#4d9fff', fill: 'rgba(77,159,255,0.32)' },
+      p2: { line: '#ff7a59', fill: 'rgba(255,122,89,0.32)' }
+    },
+    {
+      name: 'CRIMSON', bg: '#0f0608', primary: '#ff4d6a', muted: '#801a28', vmuted: '#300a12', border: '#180608',
+      p1: { line: '#ff4d6a', fill: 'rgba(255,77,106,0.32)' },
+      p2: { line: '#7aa0c8', fill: 'rgba(122,160,200,0.32)' }
+    },
+    {
+      name: 'IVORY', bg: '#0f0f0e', primary: '#e8e4d0', muted: '#888070', vmuted: '#2a2a28', border: '#1e1e1c',
+      p1: { line: '#e8e4d0', fill: 'rgba(232,228,208,0.28)' },
+      p2: { line: '#6a8f9e', fill: 'rgba(106,143,158,0.32)' }
+    },
+    {
+      name: 'VIOLET', bg: '#080610', primary: '#b06eff', muted: '#5020a0', vmuted: '#1a0a30', border: '#100818',
+      p1: { line: '#b06eff', fill: 'rgba(176,110,255,0.32)' },
+      p2: { line: '#d4a84b', fill: 'rgba(212,168,75,0.32)' }
+    },
+    {
+      name: 'EMBER', bg: '#0f0804', primary: '#ff7c2a', muted: '#803010', vmuted: '#301505', border: '#180c04',
+      p1: { line: '#ff7c2a', fill: 'rgba(255,124,42,0.32)' },
+      p2: { line: '#3ecfcf', fill: 'rgba(62,207,207,0.32)' }
+    }
+  ];
+
+  var GRID_SIZES = {
+    small: { id: 'small', boxCols: 3, boxRows: 3 },
+    standard: { id: 'standard', boxCols: 5, boxRows: 5 },
+    large: { id: 'large', boxCols: 7, boxRows: 7 }
+  };
+
+  var STORAGE_KEY = 'vektor-dots-game';
+  var SCHEME_KEY = 'vektor-dots-scheme';
+  var SOUND_KEY = 'vektor-dots-sound';
+  var ROOM_API = '/api/dots-room';
+
+  // ── Engine ──────────────────────────────────────────────────────
+  function edgeId(kind, r, c) { return kind + ':' + r + ':' + c; }
+
+  function parseEdgeId(id) {
+    var m = /^(h|v):(\d+):(\d+)$/.exec(id);
+    if (!m) return null;
+    return { kind: m[1], r: Number(m[2]), c: Number(m[3]) };
+  }
+
+  function createGame(boxCols, boxRows) {
+    var cols = Math.max(1, Math.min(12, boxCols | 0));
+    var rows = Math.max(1, Math.min(12, boxRows | 0));
+    return {
+      boxCols: cols,
+      boxRows: rows,
+      edges: [],
+      boxes: Array.from({ length: cols * rows }, function () { return 0; }),
+      edgeOwners: [],
+      currentPlayer: 1,
+      scores: { 1: 0, 2: 0 },
+      status: 'playing'
+    };
+  }
+
+  function createGameFromSize(sizeId) {
+    var g = GRID_SIZES[sizeId] || GRID_SIZES.standard;
+    return createGame(g.boxCols, g.boxRows);
+  }
+
+  function allEdges(state) {
+    var out = [];
+    var r, c;
+    for (r = 0; r <= state.boxRows; r++) {
+      for (c = 0; c < state.boxCols; c++) out.push(edgeId('h', r, c));
+    }
+    for (r = 0; r < state.boxRows; r++) {
+      for (c = 0; c <= state.boxCols; c++) out.push(edgeId('v', r, c));
+    }
+    return out;
+  }
+
+  function legalMoves(state) {
+    if (state.status === 'finished') return [];
+    var placed = {};
+    state.edges.forEach(function (e) { placed[e] = 1; });
+    return allEdges(state).filter(function (e) { return !placed[e]; });
+  }
+
+  function edgesForBox(br, bc) {
+    return [
+      edgeId('h', br, bc),
+      edgeId('h', br + 1, bc),
+      edgeId('v', br, bc),
+      edgeId('v', br, bc + 1)
+    ];
+  }
+
+  function boxesTouchedByEdge(state, edge) {
+    var p = parseEdgeId(edge);
+    if (!p) return [];
+    var out = [];
+    if (p.kind === 'h') {
+      if (p.r < state.boxRows) out.push({ br: p.r, bc: p.c });
+      if (p.r > 0) out.push({ br: p.r - 1, bc: p.c });
+    } else {
+      if (p.c < state.boxCols) out.push({ br: p.r, bc: p.c });
+      if (p.c > 0) out.push({ br: p.r, bc: p.c - 1 });
+    }
+    return out;
+  }
+
+  function applyMove(state, move) {
+    if (state.status === 'finished') return { state: state, claimed: [], ok: false, reason: 'finished' };
+    if (!parseEdgeId(move)) return { state: state, claimed: [], ok: false, reason: 'invalid_edge' };
+    if (state.edges.indexOf(move) !== -1) return { state: state, claimed: [], ok: false, reason: 'taken' };
+    var valid = {};
+    allEdges(state).forEach(function (e) { valid[e] = 1; });
+    if (!valid[move]) return { state: state, claimed: [], ok: false, reason: 'oob' };
+
+    var player = state.currentPlayer;
+    var edges = state.edges.concat([move]);
+    var edgeOwners = state.edgeOwners.concat([{ id: move, player: player }]);
+    var placed = {};
+    edges.forEach(function (e) { placed[e] = 1; });
+    var boxes = state.boxes.slice();
+    var claimed = [];
+    boxesTouchedByEdge(state, move).forEach(function (b) {
+      var idx = b.br * state.boxCols + b.bc;
+      if (boxes[idx] !== 0) return;
+      if (edgesForBox(b.br, b.bc).every(function (e) { return placed[e]; })) {
+        boxes[idx] = player;
+        claimed.push(idx);
+      }
+    });
+    var scores = {
+      1: state.scores[1] + (player === 1 ? claimed.length : 0),
+      2: state.scores[2] + (player === 2 ? claimed.length : 0)
+    };
+    var finished = boxes.every(function (b) { return b === 1 || b === 2; });
+    var nextPlayer = claimed.length > 0 ? player : (player === 1 ? 2 : 1);
+    return {
+      ok: true,
+      claimed: claimed,
+      state: {
+        boxCols: state.boxCols,
+        boxRows: state.boxRows,
+        edges: edges,
+        edgeOwners: edgeOwners,
+        boxes: boxes,
+        scores: scores,
+        currentPlayer: finished ? player : nextPlayer,
+        status: finished ? 'finished' : 'playing'
+      }
+    };
+  }
+
+  function winner(state) {
+    if (state.status !== 'finished') return null;
+    if (state.scores[1] > state.scores[2]) return 1;
+    if (state.scores[2] > state.scores[1]) return 2;
+    return 0;
+  }
+
+  // ── AI ──────────────────────────────────────────────────────────
+  function sideCount(state, placed, br, bc) {
+    var n = 0;
+    edgesForBox(br, bc).forEach(function (e) { if (placed[e]) n++; });
+    return n;
+  }
+
+  function claimCount(state, move) {
+    var r = applyMove(state, move);
+    return r.ok ? r.claimed.length : 0;
+  }
+
+  function opensThirdSide(state, move) {
+    if (claimCount(state, move) > 0) return false;
+    var next = applyMove(state, move);
+    if (!next.ok) return false;
+    var placed = {};
+    next.state.edges.forEach(function (e) { placed[e] = 1; });
+    var br, bc;
+    for (br = 0; br < state.boxRows; br++) {
+      for (bc = 0; bc < state.boxCols; bc++) {
+        var idx = br * state.boxCols + bc;
+        if (next.state.boxes[idx] !== 0) continue;
+        if (sideCount(state, placed, br, bc) === 3) return true;
+      }
+    }
+    return false;
+  }
+
+  function greedyCaptureCount(state) {
+    var cur = state;
+    var total = 0;
+    var guard = 0;
+    while (cur.status === 'playing' && guard < 200) {
+      guard++;
+      var moves = legalMoves(cur);
+      var best = null;
+      var bestN = 0;
+      moves.forEach(function (m) {
+        var n = claimCount(cur, m);
+        if (n > bestN) { bestN = n; best = m; }
+      });
+      if (!best || bestN === 0) break;
+      var r = applyMove(cur, best);
+      if (!r.ok) break;
+      total += r.claimed.length;
+      cur = r.state;
+    }
+    return total;
+  }
+
+  function opponentGreedyAfter(state, move) {
+    var r = applyMove(state, move);
+    if (!r.ok) return 999;
+    if (r.claimed.length > 0) {
+      var cur = r.state;
+      var guard = 0;
+      while (cur.status === 'playing' && cur.currentPlayer === state.currentPlayer && guard < 200) {
+        guard++;
+        var moves = legalMoves(cur);
+        var best = null;
+        var bestN = 0;
+        moves.forEach(function (m) {
+          var n = claimCount(cur, m);
+          if (n > bestN) { bestN = n; best = m; }
+        });
+        if (!best || bestN === 0) break;
+        var next = applyMove(cur, best);
+        if (!next.ok) break;
+        cur = next.state;
+      }
+      if (cur.status !== 'playing') return 0;
+      return greedyCaptureCount(cur);
+    }
+    return greedyCaptureCount(r.state);
+  }
+
+  function pickRandom(items) {
+    if (!items.length) return null;
+    return items[(Math.random() * items.length) | 0];
+  }
+
+  function pickSacrifice(state, moves) {
+    var best = moves[0];
+    var bestScore = Infinity;
+    moves.forEach(function (m) {
+      var opp = opponentGreedyAfter(state, m);
+      var score = opp + (opp === 2 ? -0.25 : 0);
+      if (score < bestScore) { bestScore = score; best = m; }
+    });
+    return best;
+  }
+
+  function pickSafeHard(state, safe) {
+    var best = safe[0];
+    var bestDanger = Infinity;
+    safe.forEach(function (m) {
+      var r = applyMove(state, m);
+      if (!r.ok) return;
+      var placed = {};
+      r.state.edges.forEach(function (e) { placed[e] = 1; });
+      var twos = 0;
+      var br, bc;
+      for (br = 0; br < state.boxRows; br++) {
+        for (bc = 0; bc < state.boxCols; bc++) {
+          var idx = br * state.boxCols + bc;
+          if (r.state.boxes[idx] !== 0) continue;
+          if (sideCount(state, placed, br, bc) === 2) twos++;
+        }
+      }
+      if (twos < bestDanger) { bestDanger = twos; best = m; }
+    });
+    return best;
+  }
+
+  function chooseAiMove(state, difficulty) {
+    var moves = legalMoves(state);
+    if (!moves.length) return null;
+    var claims = moves.filter(function (m) { return claimCount(state, m) > 0; });
+    var safe = moves.filter(function (m) { return !opensThirdSide(state, m); });
+
+    if (difficulty === 'easy') {
+      if (claims.length && Math.random() < 0.65) return pickRandom(claims);
+      if (safe.length && Math.random() < 0.75) return pickRandom(safe);
+      return pickRandom(moves);
+    }
+    if (difficulty === 'medium') {
+      var bestM = null;
+      var bestN = 0;
+      moves.forEach(function (m) {
+        var n = claimCount(state, m);
+        if (n > bestN) { bestN = n; bestM = m; }
+      });
+      if (bestM) return bestM;
+      if (safe.length) return pickRandom(safe);
+      return pickSacrifice(state, moves);
+    }
+    var bestH = null;
+    var bestHN = 0;
+    moves.forEach(function (m) {
+      var n = claimCount(state, m);
+      if (n > bestHN) { bestHN = n; bestH = m; }
+    });
+    if (bestH) return bestH;
+    if (safe.length) return pickSafeHard(state, safe);
+    return pickSacrifice(state, moves);
+  }
+
+  // ── Snap / geometry ─────────────────────────────────────────────
+  function boardGeom(boxCols, boxRows, width, height) {
+    var pad = 28;
+    var usableW = Math.max(1, width - pad * 2);
+    var usableH = Math.max(1, height - pad * 2);
+    var cell = Math.min(usableW / boxCols, usableH / boxRows);
+    var gridW = cell * boxCols;
+    var gridH = cell * boxRows;
+    return {
+      originX: (width - gridW) / 2,
+      originY: (height - gridH) / 2,
+      cell: cell
+    };
+  }
+
+  function dotPos(geom, r, c) {
+    return { x: geom.originX + c * geom.cell, y: geom.originY + r * geom.cell };
+  }
+
+  function edgeSegment(state, geom, id) {
+    var p = parseEdgeId(id);
+    if (!p) return null;
+    if (p.kind === 'h') {
+      var a = dotPos(geom, p.r, p.c);
+      var b = dotPos(geom, p.r, p.c + 1);
+      return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    }
+    var a2 = dotPos(geom, p.r, p.c);
+    var b2 = dotPos(geom, p.r + 1, p.c);
+    return { x1: a2.x, y1: a2.y, x2: b2.x, y2: b2.y };
+  }
+
+  function distPointToSeg(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len2 = dx * dx + dy * dy;
+    if (len2 < 1e-6) return Math.hypot(px - x1, py - y1);
+    var t = ((px - x1) * dx + (py - y1) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function snapStrokeToEdge(state, geom, points) {
+    if (points.length < 2) return null;
+    var placed = {};
+    state.edges.forEach(function (e) { placed[e] = 1; });
+    var first = points[0];
+    var last = points[points.length - 1];
+    var strokeDx = last.x - first.x;
+    var strokeDy = last.y - first.y;
+    var strokeLen = Math.hypot(strokeDx, strokeDy);
+    if (strokeLen < geom.cell * 0.25) return null;
+    var preferH = Math.abs(strokeDx) >= Math.abs(strokeDy);
+    var threshold = geom.cell * 0.35;
+    var best = null;
+    var bestScore = Infinity;
+    var edges = allEdges(state);
+    var i, id, seg, parsed, sum, avg, endBonus, score, pt;
+
+    function scoreEdge(id, thr) {
+      if (placed[id]) return;
+      seg = edgeSegment(state, geom, id);
+      if (!seg) return;
+      sum = 0;
+      for (i = 0; i < points.length; i++) {
+        pt = points[i];
+        sum += distPointToSeg(pt.x, pt.y, seg.x1, seg.y1, seg.x2, seg.y2);
+      }
+      avg = sum / points.length;
+      endBonus = Math.min(
+        Math.hypot(first.x - seg.x1, first.y - seg.y1) + Math.hypot(last.x - seg.x2, last.y - seg.y2),
+        Math.hypot(first.x - seg.x2, first.y - seg.y2) + Math.hypot(last.x - seg.x1, last.y - seg.y1)
+      ) / geom.cell;
+      score = avg / geom.cell + endBonus * 0.15;
+      if (avg <= thr && score < bestScore) {
+        bestScore = score;
+        best = id;
+      }
+    }
+
+    for (i = 0; i < edges.length; i++) {
+      id = edges[i];
+      parsed = parseEdgeId(id);
+      if (!parsed) continue;
+      if (preferH && parsed.kind !== 'h') continue;
+      if (!preferH && parsed.kind !== 'v') continue;
+      scoreEdge(id, threshold);
+    }
+    if (!best) {
+      for (i = 0; i < edges.length; i++) scoreEdge(edges[i], threshold * 1.1);
+    }
+    return best;
+  }
+
+  function snapTapToEdge(state, geom, x, y) {
+    var placed = {};
+    state.edges.forEach(function (e) { placed[e] = 1; });
+    var threshold = geom.cell * 0.28;
+    var best = null;
+    var bestD = Infinity;
+    allEdges(state).forEach(function (id) {
+      if (placed[id]) return;
+      var seg = edgeSegment(state, geom, id);
+      if (!seg) return;
+      var d = distPointToSeg(x, y, seg.x1, seg.y1, seg.x2, seg.y2);
+      if (d < bestD && d <= threshold) {
+        bestD = d;
+        best = id;
+      }
+    });
+    return best;
+  }
+
+  // ── Audio ───────────────────────────────────────────────────────
+  var soundOn = true;
+  var audioCtx = null;
+  try { soundOn = localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) {}
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function beep(freq, dur, type, gain) {
+    if (!soundOn) return;
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = type || 'square';
+    o.frequency.value = freq;
+    g.gain.value = gain || 0.04;
+    o.connect(g);
+    g.connect(ctx.destination);
+    var t = ctx.currentTime;
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t);
+    o.stop(t + dur);
+  }
+
+  function sfxClaim(n) {
+    beep(420 + n * 80, 0.08, 'triangle', 0.05);
+    setTimeout(function () { beep(620 + n * 40, 0.1, 'triangle', 0.04); }, 40);
+  }
+  function sfxEdge() { beep(280, 0.05, 'square', 0.03); }
+  function sfxWin() {
+    beep(523, 0.1, 'triangle', 0.05);
+    setTimeout(function () { beep(659, 0.12, 'triangle', 0.05); }, 90);
+    setTimeout(function () { beep(784, 0.18, 'triangle', 0.05); }, 180);
+  }
+
+  // ── App state ───────────────────────────────────────────────────
+  var schemeIndex = 0;
+  try {
+    var si = localStorage.getItem(SCHEME_KEY);
+    if (si != null) schemeIndex = Math.max(0, Math.min(SCHEMES.length - 1, parseInt(si, 10) || 0));
+  } catch (e) {}
+
+  var mode = '1p'; // 1p | 2p | online
+  var difficulty = 'medium';
+  var sizeId = 'standard';
+  var game = createGameFromSize(sizeId);
+  var history = [];
+  var ghost = null;
+  var liveStroke = [];
+  var boardSize = { w: 640, h: 640 };
+  var cpuThinking = false;
+  var online = {
+    roomId: null,
+    seat: null,
+    version: 0,
+    connected: false,
+    waiting: false,
+    pollTimer: null,
+    lastError: null
+  };
+
+  var svg = document.getElementById('svg');
+  var boardEl = document.getElementById('board');
+  var schemeBtn = document.getElementById('schemeBtn');
+  var soundBtn = document.getElementById('soundBtn');
+  var statusText = document.getElementById('statusText');
+  var scoresEl = document.getElementById('scores');
+  var undoBtn = document.getElementById('undoBtn');
+  var newBtn = document.getElementById('newBtn');
+  var inviteBtn = document.getElementById('inviteBtn');
+  var inviteBar = document.getElementById('inviteBar');
+  var inviteUrl = document.getElementById('inviteUrl');
+  var inviteStatus = document.getElementById('inviteStatus');
+  var copyInviteBtn = document.getElementById('copyInviteBtn');
+  var diffSeg = document.getElementById('diffSeg');
+
+  var drawing = false;
+  var pointerId = null;
+  var strokePts = [];
+
+  function scheme() { return SCHEMES[schemeIndex]; }
+
+  function playerColors(p) {
+    var s = scheme();
+    return p === 1 ? s.p1 : s.p2;
+  }
+
+  function applyScheme() {
+    var s = scheme();
+    var root = document.documentElement;
+    root.style.setProperty('--bg', s.bg);
+    root.style.setProperty('--primary', s.primary);
+    root.style.setProperty('--muted', s.muted);
+    root.style.setProperty('--vmuted', s.vmuted);
+    root.style.setProperty('--border', s.border);
+    document.body.style.background = s.bg;
+    schemeBtn.textContent = s.name;
+    try { localStorage.setItem(SCHEME_KEY, String(schemeIndex)); } catch (e) {}
+    render();
+  }
+
+  function edgeOwnerMap(state) {
+    var m = {};
+    state.edgeOwners.forEach(function (e) { m[e.id] = e.player; });
+    return m;
+  }
+
+  function persistLocal() {
+    if (mode === 'online') return;
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+        game: game,
+        sizeId: sizeId,
+        mode: mode,
+        difficulty: difficulty,
+        history: history.slice(-30)
+      }));
+    } catch (e) {}
+  }
+
+  function restoreLocal() {
+    try {
+      var raw = sessionStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (parsed.sizeId && GRID_SIZES[parsed.sizeId]) sizeId = parsed.sizeId;
+      if (parsed.mode === '1p' || parsed.mode === '2p') mode = parsed.mode;
+      if (parsed.difficulty === 'easy' || parsed.difficulty === 'medium' || parsed.difficulty === 'hard') {
+        difficulty = parsed.difficulty;
+      }
+      if (parsed.game && parsed.game.boxCols) game = parsed.game;
+      if (Array.isArray(parsed.history)) history = parsed.history;
+    } catch (e) {}
+  }
+
+  function syncSegButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('#modeSeg button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === mode);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#diffSeg button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-diff') === difficulty);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#sizeSeg button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-size') === sizeId);
+    });
+    diffSeg.style.display = mode === '1p' ? '' : 'none';
+    inviteBtn.style.display = mode === 'online' ? '' : 'none';
+    undoBtn.disabled = history.length === 0 || cpuThinking || mode === 'online';
+    inviteBar.classList.toggle('show', mode === 'online' && !!online.roomId);
+  }
+
+  function humanMayMove() {
+    if (game.status !== 'playing' || cpuThinking) return false;
+    if (mode === 'online') {
+      return online.seat === game.currentPlayer && online.connected;
+    }
+    if (mode === '1p') return game.currentPlayer === 1;
+    return true;
+  }
+
+  function statusMessage() {
+    var w = winner(game);
+    var p1Label = mode === 'online' ? (online.seat === 1 ? 'You' : 'Host') : 'You';
+    var p2Label = mode === '1p' ? 'CPU' : (mode === 'online' ? (online.seat === 2 ? 'You' : 'Guest') : 'P2');
+    if (game.status === 'finished') {
+      if (w === 0) return 'Draw!';
+      if (mode === 'online') {
+        if (w === online.seat) return 'You win!';
+        return 'Opponent wins!';
+      }
+      if (w === 1) return 'You win!';
+      return mode === '1p' ? 'Computer wins!' : 'Player 2 wins!';
+    }
+    if (mode === 'online') {
+      if (online.waiting) return 'Waiting for opponent to join…';
+      if (!online.connected) return online.lastError || 'Connecting…';
+      if (game.currentPlayer === online.seat) return 'Your turn — draw or tap an edge';
+      return "Opponent's turn";
+    }
+    if (cpuThinking) return 'Computer is thinking…';
+    if (mode === '1p') {
+      return game.currentPlayer === 1
+        ? 'Your turn — draw or tap an edge'
+        : "CPU's turn";
+    }
+    return (game.currentPlayer === 1 ? 'P1' : 'P2') + ' — draw or tap an edge';
+  }
+
+  function renderScores() {
+    var s = scheme();
+    var p1Label = mode === '1p' || (mode === 'online' && online.seat === 1) || mode === '2p' ? 'P1' : 'P1';
+    var p2Label = mode === '1p' ? 'CPU' : 'P2';
+    if (mode === 'online') {
+      p1Label = online.seat === 1 ? 'You' : 'Host';
+      p2Label = online.seat === 2 ? 'You' : 'Guest';
+    }
+    function chip(p, label, score) {
+      var c = playerColors(p);
+      var active = game.status === 'playing' && game.currentPlayer === p;
+      return '<span class="chip' + (active ? ' active' : '') + '" style="background:' + c.fill + ';color:' + c.line + '">' +
+        label + ' <span class="n">' + score + '</span></span>';
+    }
+    scoresEl.innerHTML = chip(1, p1Label, game.scores[1]) + chip(2, p2Label, game.scores[2]);
+    statusText.textContent = statusMessage();
+    statusText.style.setProperty('--turn', playerColors(game.currentPlayer).line);
+    statusText.style.color = game.status === 'finished' ? s.primary : playerColors(game.currentPlayer).line;
+    if (online.roomId) {
+      inviteStatus.textContent = online.waiting
+        ? 'Waiting for guest'
+        : (online.connected ? 'Connected · room ' + online.roomId : 'Room ' + online.roomId);
+      inviteUrl.value = location.origin + '/vektor/dots/?room=' + encodeURIComponent(online.roomId);
+    }
+  }
+
+  function renderBoard() {
+    var geom = boardGeom(game.boxCols, game.boxRows, boardSize.w, boardSize.h);
+    var owners = edgeOwnerMap(game);
+    var parts = [];
+    var idx, br, bc, tl, owner, id, seg, who, r, c, p, col;
+
+    for (idx = 0; idx < game.boxes.length; idx++) {
+      owner = game.boxes[idx];
+      if (owner !== 1 && owner !== 2) continue;
+      br = (idx / game.boxCols) | 0;
+      bc = idx % game.boxCols;
+      tl = dotPos(geom, br, bc);
+      col = playerColors(owner);
+      parts.push('<rect x="' + tl.x + '" y="' + tl.y + '" width="' + geom.cell + '" height="' + geom.cell + '" fill="' + col.fill + '"/>');
+    }
+
+    if (ghost) {
+      seg = edgeSegment(game, geom, ghost);
+      if (seg) {
+        col = playerColors(game.currentPlayer);
+        parts.push('<line x1="' + seg.x1 + '" y1="' + seg.y1 + '" x2="' + seg.x2 + '" y2="' + seg.y2 +
+          '" stroke="' + col.line + '" stroke-width="' + Math.max(4, geom.cell * 0.08) +
+          '" stroke-linecap="round" opacity="0.35"/>');
+      }
+    }
+
+    game.edges.forEach(function (eid) {
+      seg = edgeSegment(game, geom, eid);
+      if (!seg) return;
+      who = owners[eid] || 1;
+      col = playerColors(who);
+      parts.push('<line x1="' + seg.x1 + '" y1="' + seg.y1 + '" x2="' + seg.x2 + '" y2="' + seg.y2 +
+        '" stroke="' + col.line + '" stroke-width="' + Math.max(3, geom.cell * 0.07) +
+        '" stroke-linecap="round"/>');
+    });
+
+    if (liveStroke.length >= 2) {
+      col = playerColors(game.currentPlayer);
+      parts.push('<polyline points="' + liveStroke.map(function (pt) { return pt.x + ',' + pt.y; }).join(' ') +
+        '" fill="none" stroke="' + col.line + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>');
+    }
+
+    var dotR = Math.max(4, Math.min(7, geom.cell * 0.08));
+    var s = scheme();
+    for (r = 0; r <= game.boxRows; r++) {
+      for (c = 0; c <= game.boxCols; c++) {
+        p = dotPos(geom, r, c);
+        parts.push('<circle cx="' + p.x + '" cy="' + p.y + '" r="' + dotR + '" fill="' + s.primary + '"/>');
+      }
+    }
+
+    svg.setAttribute('viewBox', '0 0 ' + boardSize.w + ' ' + boardSize.h);
+    svg.innerHTML = parts.join('');
+  }
+
+  function render() {
+    syncSegButtons();
+    renderScores();
+    renderBoard();
+    persistLocal();
+  }
+
+  function measureBoard() {
+    var r = boardEl.getBoundingClientRect();
+    boardSize = {
+      w: Math.max(240, Math.round(r.width) || 640),
+      h: Math.max(240, Math.round(r.height) || 640)
+    };
+    renderBoard();
+  }
+
+  function clientToBoard(clientX, clientY) {
+    var rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * boardSize.w,
+      y: ((clientY - rect.top) / rect.height) * boardSize.h
+    };
+  }
+
+  function commitLocalEdge(edge) {
+    if (!edge || game.status === 'finished') return;
+    if (mode === '1p' && game.currentPlayer !== 1) return;
+    var result = applyMove(game, edge);
+    if (!result.ok) return;
+    history = history.concat([game]).slice(-40);
+    game = result.state;
+    ghost = null;
+    liveStroke = [];
+    if (result.claimed.length) sfxClaim(result.claimed.length);
+    else sfxEdge();
+    if (game.status === 'finished') sfxWin();
+    render();
+    maybeCpuTurn();
+  }
+
+  async function commitOnlineEdge(edge) {
+    if (!edge || !online.roomId || online.seat == null) return;
+    try {
+      var res = await fetch(ROOM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'move',
+          roomId: online.roomId,
+          seat: online.seat,
+          edge: edge,
+          expectedVersion: online.version
+        })
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        online.lastError = data.error || 'Move failed';
+        render();
+        return;
+      }
+      game = data.state;
+      online.version = data.version;
+      online.connected = true;
+      online.waiting = !data.seats || !data.seats[2];
+      ghost = null;
+      liveStroke = [];
+      if (data.claimed && data.claimed.length) sfxClaim(data.claimed.length);
+      else sfxEdge();
+      if (game.status === 'finished') sfxWin();
+      render();
+    } catch (err) {
+      online.lastError = 'Network error — retry when connected';
+      render();
+    }
+  }
+
+  function commitEdge(edge) {
+    if (!humanMayMove()) return;
+    if (mode === 'online') commitOnlineEdge(edge);
+    else commitLocalEdge(edge);
+  }
+
+  var cpuTimer = null;
+  function maybeCpuTurn() {
+    if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+    if (mode !== '1p' || game.status !== 'playing' || game.currentPlayer !== 2) {
+      cpuThinking = false;
+      render();
+      return;
+    }
+    cpuThinking = true;
+    render();
+    var delay = difficulty === 'easy' ? 280 : difficulty === 'medium' ? 420 : 520;
+    cpuTimer = setTimeout(function () {
+      var move = chooseAiMove(game, difficulty);
+      cpuThinking = false;
+      if (!move) { render(); return; }
+      var result = applyMove(game, move);
+      if (!result.ok) { render(); return; }
+      history = history.concat([game]).slice(-40);
+      game = result.state;
+      if (result.claimed.length) sfxClaim(result.claimed.length);
+      else sfxEdge();
+      if (game.status === 'finished') sfxWin();
+      render();
+      maybeCpuTurn();
+    }, delay);
+  }
+
+  function startNew(nextSize, nextMode) {
+    if (mode === 'online' && online.roomId && game.edges.length > 0 && game.status === 'playing') {
+      if (!confirm('Leave this online game and start a new local one?')) return;
+      leaveOnline();
+    } else if (game.edges.length > 0 && game.status === 'playing' && mode !== 'online') {
+      if (!confirm('Start a new game?')) return;
+    }
+    sizeId = nextSize || sizeId;
+    mode = nextMode || mode;
+    if (mode === 'online') {
+      // stay; invite flow handles room
+      return;
+    }
+    game = createGameFromSize(sizeId);
+    history = [];
+    ghost = null;
+    liveStroke = [];
+    cpuThinking = false;
+    render();
+  }
+
+  function undo() {
+    if (mode === 'online' || !history.length || cpuThinking) return;
+    game = history[history.length - 1];
+    history = history.slice(0, -1);
+    ghost = null;
+    render();
+    maybeCpuTurn();
+  }
+
+  // ── Online ──────────────────────────────────────────────────────
+  function stopPoll() {
+    if (online.pollTimer) {
+      clearInterval(online.pollTimer);
+      online.pollTimer = null;
+    }
+  }
+
+  function leaveOnline() {
+    stopPoll();
+    online = {
+      roomId: null, seat: null, version: 0, connected: false,
+      waiting: false, pollTimer: null, lastError: null
+    };
+    if (mode === 'online') mode = '1p';
+  }
+
+  async function pollRoom() {
+    if (!online.roomId) return;
+    try {
+      var res = await fetch(ROOM_API + '?roomId=' + encodeURIComponent(online.roomId));
+      var data = await res.json();
+      if (!res.ok) {
+        online.lastError = data.error || 'Room not found';
+        online.connected = false;
+        render();
+        return;
+      }
+      if (data.version !== online.version || JSON.stringify(data.state.edges) !== JSON.stringify(game.edges)) {
+        var prevFinished = game.status === 'finished';
+        game = data.state;
+        online.version = data.version;
+        if (!prevFinished && game.status === 'finished') sfxWin();
+      }
+      online.connected = true;
+      online.waiting = !(data.seats && data.seats[2]);
+      online.lastError = null;
+      render();
+    } catch (err) {
+      online.lastError = 'Reconnecting…';
+      online.connected = false;
+      render();
+    }
+  }
+
+  function startPoll() {
+    stopPoll();
+    online.pollTimer = setInterval(function () {
+      if (document.hidden) return;
+      pollRoom();
+    }, 800);
+    pollRoom();
+  }
+
+  async function createInvite() {
+    mode = 'online';
+    game = createGameFromSize(sizeId);
+    history = [];
+    cpuThinking = false;
+    online.lastError = null;
+    inviteBar.classList.add('show');
+    inviteStatus.textContent = 'Creating room…';
+    render();
+    try {
+      var res = await fetch(ROOM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', size: sizeId, state: game })
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        online.lastError = data.error || 'Could not create room';
+        inviteStatus.textContent = online.lastError;
+        render();
+        return;
+      }
+      online.roomId = data.roomId;
+      online.seat = 1;
+      online.version = data.version || 0;
+      online.connected = true;
+      online.waiting = true;
+      game = data.state || game;
+      history = [];
+      rememberSeat(online.roomId, 1);
+      startPoll();
+      var url = location.origin + '/vektor/dots/?room=' + encodeURIComponent(online.roomId);
+      inviteUrl.value = url;
+      try {
+        await navigator.clipboard.writeText(url);
+        inviteStatus.textContent = 'Invite copied · waiting for guest';
+      } catch (e) {
+        inviteStatus.textContent = 'Room ready · copy the link';
+      }
+      historyReplaceRoom(online.roomId);
+      render();
+    } catch (err) {
+      online.lastError = 'Network error creating room (needs Upstash on deploy)';
+      inviteStatus.textContent = online.lastError;
+      render();
+    }
+  }
+
+  function seatStorageKey(roomId) {
+    return 'vektor-dots-seat:' + roomId;
+  }
+
+  function rememberSeat(roomId, seat) {
+    try { sessionStorage.setItem(seatStorageKey(roomId), String(seat)); } catch (e) {}
+  }
+
+  function recalledSeat(roomId) {
+    try {
+      var v = sessionStorage.getItem(seatStorageKey(roomId));
+      if (v === '1' || v === '2') return Number(v);
+    } catch (e) {}
+    return null;
+  }
+
+  async function attachToRoom(roomId, seat, data) {
+    online.roomId = roomId;
+    online.seat = seat;
+    online.version = data.version || 0;
+    game = data.state;
+    online.connected = true;
+    online.waiting = !(data.seats && data.seats[2]);
+    sizeId = data.size || sizeId;
+    history = [];
+    rememberSeat(roomId, seat);
+    startPoll();
+    render();
+  }
+
+  async function joinRoom(roomId) {
+    mode = 'online';
+    online.roomId = roomId;
+    online.lastError = null;
+    inviteBar.classList.add('show');
+    inviteStatus.textContent = 'Joining…';
+    render();
+    try {
+      // Resume seat from this browser if we already claimed one
+      var known = recalledSeat(roomId);
+      if (known) {
+        var peek = await fetch(ROOM_API + '?roomId=' + encodeURIComponent(roomId));
+        var peekData = await peek.json();
+        if (peek.ok) {
+          await attachToRoom(roomId, known, peekData);
+          return;
+        }
+      }
+
+      var res = await fetch(ROOM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'join', roomId: roomId })
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        online.lastError = data.error || 'Could not join';
+        inviteStatus.textContent = online.lastError;
+        // If full, still show board read-only via GET
+        if (res.status === 409 && data.state) {
+          online.seat = null;
+          online.version = data.version;
+          game = data.state;
+          online.connected = false;
+          online.waiting = false;
+          startPoll();
+        }
+        render();
+        return;
+      }
+      await attachToRoom(roomId, data.seat, data);
+    } catch (err) {
+      online.lastError = 'Network error joining room';
+      inviteStatus.textContent = online.lastError;
+      render();
+    }
+  }
+
+  function historyReplaceRoom(roomId) {
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('room', roomId);
+      history.replaceState(null, '', u.pathname + u.search);
+    } catch (e) {}
+  }
+
+  async function copyInvite() {
+    if (!online.roomId) {
+      await createInvite();
+      return;
+    }
+    var url = location.origin + '/vektor/dots/?room=' + encodeURIComponent(online.roomId);
+    inviteUrl.value = url;
+    try {
+      await navigator.clipboard.writeText(url);
+      inviteStatus.textContent = 'Invite copied';
+    } catch (e) {
+      inviteUrl.select();
+      inviteStatus.textContent = 'Select & copy the link';
+    }
+  }
+
+  // ── Pointer input ───────────────────────────────────────────────
+  svg.addEventListener('pointerdown', function (e) {
+    if (!humanMayMove()) return;
+    var pt = clientToBoard(e.clientX, e.clientY);
+    if (!pt) return;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    pointerId = e.pointerId;
+    drawing = true;
+    strokePts = [pt];
+    liveStroke = [pt];
+    if (e.pointerType !== 'pen') {
+      ghost = snapTapToEdge(game, boardGeom(game.boxCols, game.boxRows, boardSize.w, boardSize.h), pt.x, pt.y);
+    }
+    renderBoard();
+  });
+
+  svg.addEventListener('pointermove', function (e) {
+    if (!drawing || pointerId !== e.pointerId) return;
+    var pt = clientToBoard(e.clientX, e.clientY);
+    if (!pt) return;
+    strokePts.push(pt);
+    liveStroke = strokePts.slice();
+    var geom = boardGeom(game.boxCols, game.boxRows, boardSize.w, boardSize.h);
+    ghost = snapStrokeToEdge(game, geom, strokePts) || snapTapToEdge(game, geom, pt.x, pt.y);
+    renderBoard();
+  });
+
+  function endPointer(e) {
+    if (pointerId !== e.pointerId) return;
+    drawing = false;
+    pointerId = null;
+    try { svg.releasePointerCapture(e.pointerId); } catch (err) {}
+    var pts = strokePts;
+    strokePts = [];
+    liveStroke = [];
+    var geom = boardGeom(game.boxCols, game.boxRows, boardSize.w, boardSize.h);
+    var edge = null;
+    if (e.pointerType === 'pen' || pts.length >= 3) edge = snapStrokeToEdge(game, geom, pts);
+    if (!edge && pts.length) {
+      var last = pts[pts.length - 1];
+      edge = snapTapToEdge(game, geom, last.x, last.y);
+    }
+    ghost = null;
+    commitEdge(edge);
+  }
+
+  svg.addEventListener('pointerup', endPointer);
+  svg.addEventListener('pointercancel', endPointer);
+
+  // ── Controls ────────────────────────────────────────────────────
+  document.getElementById('modeSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    var next = b.getAttribute('data-mode');
+    if (next === 'online') {
+      createInvite();
+      return;
+    }
+    if (mode === 'online') leaveOnline();
+    startNew(sizeId, next);
+    maybeCpuTurn();
+  });
+
+  document.getElementById('diffSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-diff]');
+    if (!b) return;
+    difficulty = b.getAttribute('data-diff');
+    render();
+  });
+
+  document.getElementById('sizeSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-size]');
+    if (!b) return;
+    var next = b.getAttribute('data-size');
+    if (mode === 'online') {
+      if (!confirm('Starting a new online game with this size?')) return;
+      sizeId = next;
+      createInvite();
+      return;
+    }
+    startNew(next, mode);
+    maybeCpuTurn();
+  });
+
+  undoBtn.addEventListener('click', undo);
+  newBtn.addEventListener('click', function () {
+    if (mode === 'online') {
+      createInvite();
+      return;
+    }
+    startNew(sizeId, mode);
+    maybeCpuTurn();
+  });
+  inviteBtn.addEventListener('click', copyInvite);
+  copyInviteBtn.addEventListener('click', copyInvite);
+
+  schemeBtn.addEventListener('click', function () {
+    schemeIndex = (schemeIndex + 1) % SCHEMES.length;
+    applyScheme();
+  });
+
+  soundBtn.addEventListener('click', function () {
+    soundOn = !soundOn;
+    soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    soundBtn.textContent = soundOn ? 'Sound' : 'Muted';
+    try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (e) {}
+    ensureAudio();
+  });
+  soundBtn.textContent = soundOn ? 'Sound' : 'Muted';
+  soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'KeyT' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      schemeIndex = (schemeIndex + 1) % SCHEMES.length;
+      applyScheme();
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    measureBoard();
+  });
+
+  // ── Boot ────────────────────────────────────────────────────────
+  var params = new URLSearchParams(location.search);
+  var roomParam = params.get('room');
+
+  if (roomParam) {
+    applyScheme();
+    measureBoard();
+    joinRoom(roomParam.trim().toUpperCase());
+  } else {
+    restoreLocal();
+    applyScheme();
+    measureBoard();
+    syncSegButtons();
+    render();
+    maybeCpuTurn();
+  }
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(measureBoard).observe(boardEl);
+  }
+})();
+</script>
+</body>
+</html>
