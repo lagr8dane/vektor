@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="description" content="Shall we play a game? AtorGames — arcade and learning games.">
+  <meta name="description" content="Shall we play a game? AtorGames — arcade games.">
   <title>AtorGames</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -157,11 +157,6 @@
       background: #0f0d08;
       pointer-events: auto;
     }
-    #transition-overlay.flash-gunner {
-      opacity: 1;
-      background: #5BA3D9;
-      pointer-events: auto;
-    }
     #transition-msg {
       position: fixed;
       left: 50%;
@@ -182,12 +177,6 @@
       color: #c8a96e;
       letter-spacing: 0.25em;
       text-indent: 0.25em;
-    }
-    .msg-gunner {
-      font-family: "Press Start 2P", ui-monospace, monospace;
-      font-size: clamp(10px, 2.8vw, 14px);
-      color: #FFE066;
-      line-height: 1.6;
     }
   </style>
 </head>
@@ -216,7 +205,6 @@
   var out = document.getElementById('term-out');
   var overlay = document.getElementById('transition-overlay');
   var menuArcadeBtn = null;
-  var menuGunnerBtn = null;
   var transMsg = document.getElementById('transition-msg');
 
   var actx = null;
@@ -307,63 +295,28 @@
   }
 
   function showTerminalMenu(done) {
-    var hdr = document.createElement('div');
-    hdr.className = 'term-line term-dim';
-    hdr.textContent = 'SELECT:';
-    out.appendChild(hdr);
-
     var m1 = document.createElement('button');
     m1.type = 'button';
     m1.className = 'term-line term-menu-opt';
     m1.disabled = true;
-    m1.setAttribute('aria-label', 'Option 1: Arcade');
+    m1.setAttribute('aria-label', 'Enter the arcade');
     out.appendChild(m1);
 
-    var m2 = document.createElement('button');
-    m2.type = 'button';
-    m2.className = 'term-line term-menu-opt';
-    m2.disabled = true;
-    m2.setAttribute('aria-label', 'Option 2: Gunner');
-    out.appendChild(m2);
-
     menuArcadeBtn = m1;
-    menuGunnerBtn = m2;
-    typeInto(m1, '[1] I\'m here for arcade', 28, function () {
+    typeInto(m1, 'Enter the arcade', 28, function () {
       m1.disabled = false;
       m1.addEventListener('click', goArcade);
-      typeInto(m2, '[2] I\'m here for Gunner!', 28, function () {
-        m2.disabled = false;
-        m2.addEventListener('click', goGunner);
-        if (done) done();
-      }, false);
+      if (done) done();
     }, false);
   }
 
   document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented) return;
-    if (e.key === '1' && menuArcadeBtn && !menuArcadeBtn.disabled) {
+    if ((e.key === '1' || e.key === 'Enter') && menuArcadeBtn && !menuArcadeBtn.disabled) {
       e.preventDefault();
       goArcade();
-    } else if (e.key === '2' && menuGunnerBtn && !menuGunnerBtn.disabled) {
-      e.preventDefault();
-      goGunner();
     }
   });
-
-  function loadPressStart(cb) {
-    if (document.getElementById('ps2p-font')) {
-      cb();
-      return;
-    }
-    var l = document.createElement('link');
-    l.id = 'ps2p-font';
-    l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';
-    l.onload = function () { cb(); };
-    l.onerror = function () { cb(); };
-    document.head.appendChild(l);
-    setTimeout(cb, 300);
-  }
 
   function goArcade() {
     document.getElementById('terminal-wrap').style.opacity = '0';
@@ -374,19 +327,6 @@
     setTimeout(function () {
       window.location.href = '/vektor/';
     }, 800);
-  }
-
-  function goGunner() {
-    loadPressStart(function () {
-      document.getElementById('terminal-wrap').style.opacity = '0';
-      document.getElementById('terminal-wrap').style.transition = 'opacity 400ms ease';
-      overlay.className = 'flash-gunner';
-      transMsg.innerHTML = '<div class="msg-gunner">PROFESSOR GUNNER\'S<br>SCHOOLHOUSE</div>';
-      transMsg.classList.add('visible');
-      setTimeout(function () {
-        window.location.href = '/gunner/';
-      }, 800);
-    });
   }
 
   document.addEventListener('touchstart', function () {
