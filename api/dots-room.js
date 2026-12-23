@@ -1,13 +1,35 @@
 /**
  * Vercel serverless — Dots invite rooms (Upstash Redis REST).
- * Env: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
+ * Env: KV_REST_API_URL + KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN)
  *
- * POST { action: 'create'|'join'|'move', ... }
+ * POST { action: 'create'|'join'|'move'|'chat', ... }
  * GET  ?roomId=XXXXXX
+ *
+ * Guards: requests must come from the site's own origins (a speed bump, not
+ * authentication), bodies are small, and each action is rate limited. Seats
+ * are still not authenticated: anyone who has the room code can act as either
+ * player.
+ *
+ * Optional env (defaults in brackets):
+ *   ALLOWED_ORIGINS          comma-separated origins [https://atorgames.com, https://www.atorgames.com]
+ *   DOTS_MAX_BODY_BYTES      request body cap in bytes [2048]
+ *   DOTS_CHAT_MAX_CHARS      chat message length, 200 at most [200]
+ *   DOTS_CHAT_PER_10S        chat messages per seat per 10 seconds [5]
+ *   DOTS_CHAT_PER_MIN        chat messages per caller per minute [40]
+ *   DOTS_MOVES_PER_MIN       moves per caller per minute [240]
+ *   DOTS_JOINS_PER_MIN       join attempts per caller per minute [20]
+ *   DOTS_ROOMS_PER_HOUR      rooms created per caller per hour [30]
+ *   DOTS_ROOMS_PER_DAY       rooms created per day, all callers [5000]
+ *   DOTS_READS_PER_MIN       room reads per caller per minute, per instance [600]
  */
+
+const crypto = require('crypto');
+const { redisConfigured, redisCommand } = require('./_lib/redis');
+const { envInt, checkOrigin, applyCors, callerKey, readJsonBody, hit } = require('./_lib/guard');
 
 const TTL_SECONDS = 60 * 60 * 24; // 24h
 const ROOM_PREFIX = 'vektor:dots:room:';
+const ROOM_ID_PATTERN = /^[A-Z0-9]{6}$/;
 
 function edgeId(kind, r, c) {
   return `${kind}:${r}:${c}`;
@@ -128,43 +150,6 @@ function applyMove(state, move) {
   };
 }
 
-function redisUrl() {
-  return process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
-}
-
-function redisToken() {
-  return process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-}
-
-function redisConfigured() {
-  return !!(redisUrl() && redisToken());
-}
-
-async function redisCommand(args) {
-  const url = redisUrl();
-  const token = redisToken();
-  if (!url || !token) {
-    const err = new Error('Upstash Redis is not configured');
-    err.code = 'NO_REDIS';
-    throw err;
-  }
-  const res = await fetch(url.replace(/\/$/, ''), {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(args)
-  });
-  const data = await res.json();
-  if (data.error) {
-    const err = new Error(data.error);
-    err.code = 'REDIS_ERROR';
-    throw err;
-  }
-  return data.result;
-}
-
 async function redisGet(key) {
   const raw = await redisCommand(['GET', key]);
   if (raw == null) return null;
@@ -185,7 +170,7 @@ function mintRoomId() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let id = '';
   for (let i = 0; i < 6; i++) {
-    id += alphabet[(Math.random() * alphabet.length) | 0];
+    id += alphabet[crypto.randomInt(alphabet.length)];
   }
   return id;
 }
@@ -210,19 +195,50 @@ function normalizeState(raw, size) {
   return createGame(g.boxCols, g.boxRows);
 }
 
-function sanitizeName(raw) {
-  const name = String(raw || '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .slice(0, 32);
-  return name || '';
+// Control characters, zero-width characters and text-direction overrides.
+const HIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g;
+
+// Web addresses: with a scheme, starting www., or a bare domain. Bare domains are
+// matched on endings that are not everyday words, or on any dotted name with a path,
+// so "nice.it was close" stays and "example.com" or "a.it/x" goes.
+const LINK_SCHEME = /\b[a-z][a-z0-9+.-]{1,15}:\/\/\S*/gi;
+const LINK_WWW = /\bwww\.\S+/gi;
+const LINK_PATH = /\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\/\S*/gi;
+const LINK_DOMAIN =
+  /\b(?:[a-z0-9-]+\.)+(?:com|net|org|edu|gov|io|co|gg|tv|ly|app|dev|xyz|info|biz|link|site|online|top|club|live|shop|page|cc|gl|ru|uk|de|fr|nl|eu|ca|au|jp|cn|br)\b/gi;
+
+function stripLinks(text) {
+  return text
+    .replace(LINK_SCHEME, '')
+    .replace(LINK_WWW, '')
+    .replace(LINK_PATH, '')
+    .replace(LINK_DOMAIN, '');
 }
 
+/** Plain one-line text: hidden characters and links removed. */
+function plainText(raw, max) {
+  const text = String(raw == null ? '' : raw)
+    .slice(0, 2000)
+    .replace(HIDDEN_CHARS, ' ');
+  return stripLinks(text).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/**
+ * Names also lose angle brackets: pages cached from before the score chips
+ * escaped names would otherwise run markup placed in a name.
+ */
+function sanitizeName(raw) {
+  return typeof raw === 'string' ? plainText(raw.replace(/[<>]/g, ''), 32) : '';
+}
+
+/** Chat keeps characters like "<3"; the page escapes chat text when it draws it. */
 function sanitizeChat(raw) {
-  return String(raw || '')
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim()
-    .slice(0, 200);
+  return typeof raw === 'string' ? plainText(raw, envInt('DOTS_CHAT_MAX_CHARS', 200, 1, 200)) : '';
+}
+
+function readRoomId(raw) {
+  const roomId = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return ROOM_ID_PATTERN.test(roomId) ? roomId : '';
 }
 
 function publicRoom(room) {
@@ -234,8 +250,9 @@ function publicRoom(room) {
     seats: room.seats,
     version: room.version,
     status: room.state.status,
-    inviteeName: room.inviteeName || '',
-    hostName: room.hostName || '',
+    // Cleaned again on the way out: rooms saved before names were cleaned may still be live.
+    inviteeName: sanitizeName(room.inviteeName),
+    hostName: sanitizeName(room.hostName),
     // Ephemeral match chat — omitted once the game ends
     chat: finished ? [] : Array.isArray(room.chat) ? room.chat.slice(-40) : []
   };
@@ -254,27 +271,23 @@ function pushSystem(room, text) {
   if (room.chat.length > 40) room.chat = room.chat.slice(-40);
 }
 
-function parseBody(req) {
-  let body = req.body;
-  if (typeof body === 'string') {
-    try {
-      body = JSON.parse(body);
-    } catch {
-      return null;
-    }
-  }
-  return body && typeof body === 'object' ? body : null;
-}
-
-function cors(res) {
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+/** Counts one hit; returns true when the caller is over the limit (and has been answered). */
+async function limited(res, name, id, limit, windowSec, store) {
+  const result = await hit(name, id, limit, windowSec, store);
+  if (result.ok) return false;
+  res.setHeader('Retry-After', String(result.retryAfter));
+  res.status(429).json({ error: 'Too many requests. Wait a moment and try again.' });
+  return true;
 }
 
 module.exports = async function handler(req, res) {
-  cors(res);
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  const origin = checkOrigin(req);
+  applyCors(res, origin.origin, 'GET,POST,OPTIONS');
+  if (!origin.ok) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
   }
@@ -285,10 +298,16 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  const who = callerKey(req);
+
   try {
     if (req.method === 'GET') {
-      const roomId = String(req.query.roomId || '').trim().toUpperCase();
-      if (!roomId) return res.status(400).json({ error: 'roomId required' });
+      const rawRoomId = req.query ? req.query.roomId : '';
+      if (!String(rawRoomId || '').trim()) return res.status(400).json({ error: 'roomId required' });
+      const roomId = readRoomId(rawRoomId);
+      if (!roomId) return res.status(404).json({ error: 'Room not found or expired' });
+      // Reads are polled several times a second, so they are counted in memory, not in Redis.
+      if (await limited(res, 'dots:read', who, envInt('DOTS_READS_PER_MIN', 600, 10, 100000), 60, 'memory')) return;
       const room = await redisGet(ROOM_PREFIX + roomId);
       if (!room) return res.status(404).json({ error: 'Room not found or expired' });
       return res.status(200).json(publicRoom(room));
@@ -299,8 +318,9 @@ module.exports = async function handler(req, res) {
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const body = parseBody(req);
-    if (!body) return res.status(400).json({ error: 'Invalid JSON body' });
+    const read = readJsonBody(req, envInt('DOTS_MAX_BODY_BYTES', 2048, 256, 65536));
+    if (!read.ok) return res.status(read.status).json({ error: read.error });
+    const body = read.body;
     const action = body.action;
 
     if (action === 'create') {
@@ -310,6 +330,8 @@ module.exports = async function handler(req, res) {
       if (!inviteeName) {
         return res.status(400).json({ error: 'inviteeName required' });
       }
+      if (await limited(res, 'dots:create', who, envInt('DOTS_ROOMS_PER_HOUR', 30, 1, 100000), 3600)) return;
+      if (await limited(res, 'dots:rooms', 'all', envInt('DOTS_ROOMS_PER_DAY', 5000, 1, 10000000), 86400)) return;
       // Always start fresh for create
       const fresh = createGame(
         (GRID_SIZES[size] || GRID_SIZES.standard).boxCols,
@@ -341,8 +363,9 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === 'join') {
-      const roomId = String(body.roomId || '').trim().toUpperCase();
+      const roomId = readRoomId(body.roomId);
       if (!roomId) return res.status(400).json({ error: 'roomId required' });
+      if (await limited(res, 'dots:join', who, envInt('DOTS_JOINS_PER_MIN', 20, 1, 100000), 60)) return;
       const room = await redisGet(ROOM_PREFIX + roomId);
       if (!room) return res.status(404).json({ error: 'Room not found or expired' });
 
@@ -364,12 +387,14 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === 'chat') {
-      const roomId = String(body.roomId || '').trim().toUpperCase();
+      const roomId = readRoomId(body.roomId);
       const seat = body.seat === 2 ? 2 : body.seat === 1 ? 1 : null;
       const text = sanitizeChat(body.text);
       if (!roomId || !seat || !text) {
         return res.status(400).json({ error: 'roomId, seat, and text required' });
       }
+      if (await limited(res, 'dots:chat:ip', who, envInt('DOTS_CHAT_PER_MIN', 40, 1, 100000), 60)) return;
+      if (await limited(res, 'dots:chat:seat', `${roomId}:${seat}`, envInt('DOTS_CHAT_PER_10S', 5, 1, 1000), 10)) return;
       const room = await redisGet(ROOM_PREFIX + roomId);
       if (!room) return res.status(404).json({ error: 'Room not found or expired' });
       if (!room.seats[seat]) {
@@ -401,13 +426,14 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === 'move') {
-      const roomId = String(body.roomId || '').trim().toUpperCase();
+      const roomId = readRoomId(body.roomId);
       const seat = body.seat === 2 ? 2 : body.seat === 1 ? 1 : null;
-      const edge = body.edge;
+      const edge = typeof body.edge === 'string' ? body.edge.slice(0, 16) : '';
       const expectedVersion = Number(body.expectedVersion);
       if (!roomId || !seat || !edge) {
         return res.status(400).json({ error: 'roomId, seat, and edge required' });
       }
+      if (await limited(res, 'dots:move', who, envInt('DOTS_MOVES_PER_MIN', 240, 1, 100000), 60)) return;
       const room = await redisGet(ROOM_PREFIX + roomId);
       if (!room) return res.status(404).json({ error: 'Room not found or expired' });
       if (!room.seats[seat]) {
@@ -455,3 +481,7 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: 'Server error' });
   }
 };
+
+// Exposed for tests only; Vercel calls the default export.
+module.exports.sanitizeChat = sanitizeChat;
+module.exports.sanitizeName = sanitizeName;

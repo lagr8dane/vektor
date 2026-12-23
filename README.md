@@ -13,3 +13,15 @@ Deploy on Vercel with framework **Other**, no build command, output directory **
 Invite multiplayer for Dots uses Upstash Redis via Vercel Marketplace (`KV_REST_API_URL`, `KV_REST_API_TOKEN`). Local vs-CPU / hotseat works without them.
 
 Palette and structure follow the project brief; audio is synthesized with the Web Audio API (no audio files).
+
+## API guards
+
+`/api/phalanx-agent` (a paid model call) and `/api/dots-room` only answer requests from the site's own origins, cap the request size, and rate limit each caller. The origin check is a speed bump, not authentication; the limits are what bound cost. Counters live in the same Upstash Redis as the Dots rooms. Without Redis, the Phalanx limits fall back to memory inside each function instance, which is weaker.
+
+Optional environment variables (defaults are in the header of each file under `api/`):
+
+- `ALLOWED_ORIGINS` — comma-separated origins allowed to call the API. Default: `https://atorgames.com,https://www.atorgames.com`. The host that serves the request is always allowed, so preview deployments work.
+- `PHALANX_RATE_PER_MIN`, `PHALANX_RATE_PER_DAY`, `PHALANX_DAILY_BUDGET`, `PHALANX_MAX_BODY_BYTES`
+- `DOTS_CHAT_PER_10S`, `DOTS_CHAT_PER_MIN`, `DOTS_MOVES_PER_MIN`, `DOTS_JOINS_PER_MIN`, `DOTS_ROOMS_PER_HOUR`, `DOTS_ROOMS_PER_DAY`, `DOTS_READS_PER_MIN`, `DOTS_CHAT_MAX_CHARS`, `DOTS_MAX_BODY_BYTES`
+
+Tests (no network, no dependencies): `node --test tests/api.test.js`
