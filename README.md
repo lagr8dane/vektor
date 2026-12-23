@@ -20,7 +20,7 @@ Palette and structure follow the project brief; audio is synthesized with the We
 
 Optional environment variables (defaults are in the header of each file under `api/`):
 
-- `ALLOWED_ORIGINS` — comma-separated origins allowed to call the API. Default: `https://atorgames.com,https://www.atorgames.com`. The host that serves the request is always allowed, so preview deployments work.
+- `ALLOWED_ORIGINS`: comma-separated origins allowed to call the API. Default: `https://atorgames.com,https://www.atorgames.com`. The host that serves the request is always allowed, so preview deployments work.
 - `PHALANX_RATE_PER_MIN`, `PHALANX_RATE_PER_DAY`, `PHALANX_DAILY_BUDGET`, `PHALANX_MAX_BODY_BYTES`
 - `DOTS_CHAT_PER_10S`, `DOTS_CHAT_PER_MIN`, `DOTS_MOVES_PER_MIN`, `DOTS_JOINS_PER_MIN`, `DOTS_ROOMS_PER_HOUR`, `DOTS_ROOMS_PER_DAY`, `DOTS_READS_PER_MIN`, `DOTS_CHAT_MAX_CHARS`, `DOTS_MAX_BODY_BYTES`
 
